@@ -27,7 +27,7 @@
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
   .card h2{font-size:15px;margin:0 0 12px;color:var(--navy)}
   .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
-  button.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-size:13px;cursor:pointer;color:var(--ink)}
+  button.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:11px 18px;font-size:13.5px;min-height:44px;cursor:pointer;color:var(--ink)}
   button.chip.on{background:var(--navy);color:#fff;border-color:var(--navy)}
   .job{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px;background:#fff}
   .job h3{margin:0 0 6px;font-size:15px;line-height:1.35}
@@ -38,7 +38,11 @@
   .badge.amber{background:#fdf1d6;color:#8a5b00}
   .badge.grey{background:#eef1f4;color:#5b6b7a}
   .badge.navy{background:#e2ecf6;color:#123f66}
-  .score{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+  .score{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+  .score .src{margin-inline-start:auto;white-space:nowrap}
+  @media(max-width:520px){.score .src{flex-basis:100%;margin-inline-start:0;margin-top:4px}}
+  .search{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:12px;padding:13px 14px;font-size:14px;font-family:inherit;margin:0 0 10px;background:#fff;color:var(--ink)}
+  .more{width:100%;margin-top:10px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:15px;font-size:14px;font-weight:700;cursor:pointer;color:var(--navy);min-height:48px}
   .bar{height:7px;background:#eef2f6;border-radius:99px;width:120px;overflow:hidden}
   .bar i{display:block;height:100%;background:var(--green)}
   a.src{color:#0b6bcb;font-size:12.5px;text-decoration:none}
@@ -51,6 +55,7 @@
   .bars .track{flex:1;background:#eef2f6;height:10px;border-radius:99px;overflow:hidden}
   .bars .track i{display:block;height:100%;background:linear-gradient(90deg,var(--navy),var(--green))}
   .legal li{font-size:12.5px;color:#33475b;margin-bottom:8px;line-height:1.5}
+  .legal .src{display:inline-block;margin-top:3px;word-break:break-word}
   footer{color:var(--muted);font-size:12px;padding:0 20px 40px;max-width:1180px;margin:0 auto}
   .pill{font-size:11px;background:#eef2f6;color:#42566b;padding:2px 8px;border-radius:99px}
 </style>
@@ -72,6 +77,7 @@
   <div class="grid">
     <section class="card">
       <h2>الفرص المكتشفة حديثاً <span class="pill" id="shown"></span></h2>
+      <input id="q" class="search" type="search" placeholder="قلب بالكلمة: سائق، cuisine، Lager…" oninput="setQuery(this.value)" autocomplete="off">
       <div class="filters" id="filters"></div>
       <div id="jobs"></div>
     </section>
@@ -114,18 +120,21 @@ function render(data){
     `آخر تحديث: ${new Date(data.generated_at).toLocaleString("ar-MA")} · المصادر: ` +
     (s.by_source||[]).map(x=>`${x.source} (${x.n})`).join(" · ");
 
-  const countries = ["ALL", ...(s.by_country||[]).map(c=>c.country)];
+  const counts = {};
+  data.jobs.forEach(j => { counts[j.country] = (counts[j.country]||0) + 1; });
+  const countries = ["ALL", ...Object.keys(counts).sort((a,b)=>counts[b]-counts[a])];
   document.getElementById("filters").innerHTML = countries.map(c =>
-    `<button class="chip ${c===filter?"on":""}" onclick="setFilter('${c}')">${c==="ALL"?"الكل":(CN[c]||c)}</button>`).join("");
+    `<button class="chip ${c===filter?"on":""}" onclick="setFilter('${c}')">${c==="ALL"?"الكل":(CN[c]||c)} <span style="opacity:.65">${c==="ALL"?data.jobs.length:counts[c]}</span></button>`).join("");
 
-  const jobs = data.jobs.filter(j => filter==="ALL" || j.country===filter);
-  document.getElementById("shown").textContent = jobs.length + " معروض";
-  document.getElementById("jobs").innerHTML = jobs.slice(0,60).map(j => `
+  const jobs = data.jobs.filter(j => (filter==="ALL" || j.country===filter) && matchesQuery(j));
+  const page = jobs.slice(0, shownCount);
+  document.getElementById("shown").textContent = jobs.length ? ("عرض " + page.length + " من " + jobs.length) : "لا شيء";
+  const listHtml = page.map(j => `
     <article class="job">
       <h3>${esc(j.title)}</h3>
       <div class="meta">
         <span>🏢 ${esc(j.company || "غير مذكور")}</span>
-        <span>📍 ${CN[j.country]||j.country}${j.region? " · "+esc(j.region):""}</span>
+        <span>📍 ${CN[j.country]||j.country}</span>
         <span>🗓 نُشر ${(j.published_at||"—").slice(0,10)}</span>
         <span>🔎 اكتُشف ${(j.discovered_at||"").slice(0,10)}</span>
       </div>
@@ -143,7 +152,10 @@ function render(data){
         <span>حداثة ${j.freshness_score ?? "—"}%</span>
         <a class="src" href="${j.source_url}" target="_blank" rel="noopener">الإعلان الأصلي ↗</a>
       </div>
-    </article>`).join("") || "<p style='color:#5b6b7a'>ما كاين حتى إعلان فهاد الفلتر.</p>";
+    </article>`).join("");
+  document.getElementById("jobs").innerHTML = (listHtml || "<p style='color:#5b6b7a'>ما كاين حتى إعلان فهاد الفلتر.</p>") +
+    (jobs.length > page.length ? `<button class="more" onclick="moreJobs()">حمّل أكثر — باقي ${jobs.length - page.length}</button>` : "") +
+    (data.jobs.length < (s.total_jobs||0) ? `<p style="color:#5b6b7a;font-size:12px;margin:10px 0 0">هاد الصفحة كتحمل ${data.jobs.length} إعلان من ${s.total_jobs} اللي فالقاعدة.</p>` : "");
 
   const max = Math.max(...(s.by_country||[]).map(c=>c.n), 1);
   document.getElementById("bycountry").innerHTML = (s.by_country||[]).map(c =>
@@ -153,17 +165,35 @@ function render(data){
     "<tr><th>المصدر</th><th>عدد</th></tr>" + (s.by_source||[]).map(x=>`<tr><td>${x.source}</td><td>${x.n}</td></tr>`).join("");
 
   document.getElementById("legal").innerHTML = (data.legal||[]).map(f =>
-    `<li><b>${f.country} — ${esc(f.topic)}</b><br>${esc(f.fact.slice(0,220))}…<br>
+    `<li><b>${CN[f.country]||f.country} — ${esc(TOPIC_AR[f.topic]||f.topic)}</b><br>${esc(f.fact)}<br>
      <a class="src" href="${f.source_url}" target="_blank" rel="noopener">${esc(f.source_name)}</a>
      <span class="pill">${f.retrieved_at}</span></li>`).join("");
 
   document.getElementById("footer").textContent =
     "كل إعلان هنا مسجّل بتاريخ النشر وبتاريخ الاكتشاف والمصدر. التأشيرة والسكن ما كيتعرضوش كـ«مؤكد» إلا كان مصدر رسمي كيقولها.";
 }
-function setFilter(c){ filter=c; render(DATA); }
+let shownCount = 60;
+let query = "";
+function norm(s){ return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+function matchesQuery(j){
+  if(!query) return true;
+  return norm([j.title, j.company, j.country, CN[j.country], j.contract_type, j.salary_text, j.source].join(" ")).indexOf(query) > -1;
+}
+function setFilter(c){ filter=c; shownCount = 60; render(DATA); }
+function setQuery(v){ query = norm(String(v||"").trim()); shownCount = 60; render(DATA); }
+function moreJobs(){ shownCount += 60; render(DATA); }
+const TOPIC_AR = {
+  "practical meaning for a Moroccan candidate":"المعنى العملي للمرشح المغربي",
+  "seasonal work permit for non-EU workers":"تصريح العمل الموسمي لغير الأوروبيين",
+  "hiring in origin (contrataciones en origen)":"التشغيل من بلد الأصل",
+  "seasonal worker residence permit":"بطاقة إقامة العامل الموسمي",
+  "seasonal work quotas (decreto flussi)":"حصة العمال الموسميين (decreto flussi)",
+  "temporary stay visa for work":"تأشيرة إقامة مؤقتة للعمل"
+};
 function esc(s){ return String(s??"").replace(/[&<>"]/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m])); }
 
 render(DATA_INLINE);
 </script>
 </body>
 </html>
+
