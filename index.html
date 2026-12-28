@@ -107,9 +107,9 @@ let DATA = null, filter = "ALL";
 
 function kpi(v, label){ return `<div class="kpi"><b>${v}</b><span>${label}</span></div>`; }
 
-function render(data){
-  DATA = data;
-  const s = data.stats;
+function render(){
+  const data = DATA;
+  const s = data.stats || {};
   document.getElementById("kpis").innerHTML = [
     kpi(s.total_jobs, "إعلان حقيقي فالقاعدة"),
     kpi(s.new_24h, "جديد فـ24 ساعة"),
@@ -181,9 +181,9 @@ function matchesQuery(j){
   if(!query) return true;
   return norm([j.title, j.company, j.country, CN[j.country], j.contract_type, j.salary_text, j.source].join(" ")).indexOf(query) > -1;
 }
-function setFilter(c){ filter=c; shownCount = 60; render(DATA); }
-function setQuery(v){ query = norm(String(v||"").trim()); shownCount = 60; render(DATA); }
-function moreJobs(){ shownCount += 60; render(DATA); }
+function setFilter(c){ filter=c; shownCount = 60; render(); }
+function setQuery(v){ query = norm(String(v||"").trim()); shownCount = 60; render(); }
+function moreJobs(){ shownCount += 60; render(); }
 const TOPIC_AR = {
   "practical meaning for a Moroccan candidate":"المعنى العملي للمرشح المغربي",
   "seasonal work permit for non-EU workers":"تصريح العمل الموسمي لغير الأوروبيين",
@@ -194,7 +194,36 @@ const TOPIC_AR = {
 };
 function esc(s){ return String(s??"").replace(/[&<>"]/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m])); }
 
-render(DATA_INLINE);
+/* البيانات الحية: data/jobs.json + data/summary.json + data/meta.json
+   الصفحة كتعرض اللي عندها دغيا، و ملي كتوصل الـJSON كتبدل بلا ما تبيض. */
+DATA = DATA_INLINE;
+
+async function loadLive(){
+  const bust = "?v=" + Date.now();
+  const get = async (p) => {
+    try {
+      const r = await fetch(p + bust, { cache: "no-store" });
+      return r.ok ? await r.json() : null;
+    } catch (_) { return null; }
+  };
+  const [jobsRaw, sumRaw, metaRaw] = await Promise.all([
+    get("data/jobs.json"), get("data/summary.json"), get("data/meta.json")
+  ]);
+  const jobs = Array.isArray(jobsRaw) ? jobsRaw
+    : (jobsRaw && (jobsRaw.jobs || jobsRaw.items)) || null;
+  if (!jobs || !jobs.length) return false;
+  const stats = (sumRaw && (sumRaw.stats || sumRaw)) || (metaRaw && metaRaw.stats) || DATA_INLINE.stats;
+  const legal = (metaRaw && metaRaw.legal) || (sumRaw && sumRaw.legal) || DATA_INLINE.legal;
+  const generated = (metaRaw && (metaRaw.generated_at || metaRaw.updated_at))
+    || (sumRaw && sumRaw.generated_at) || DATA_INLINE.generated_at;
+  DATA = { generated_at: generated, stats: stats, jobs: jobs, legal: legal };
+  shownCount = 60;
+  render();
+  return true;
+}
+
+render();
+loadLive();
 </script>
 </body>
 </html>
