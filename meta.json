@@ -1,1 +1,1 @@
-{"generated_at": "2026-12-28T08:44:27+00:00", "schema": 1, "count": 1744, "files": [{"name": "jobs.json", "count": 1744, "bytes": 920183}], "total_bytes": 920183}
+{"generated_at": "2026-12-28T09:40:47+00:00", "schema": 1, "count": 3198, "files": [{"name": "jobs.json", "count": 3198, "bytes": 1680177}], "total_bytes": 1680177, "parts": [{"name": "jobs-1.json", "count": 2854, "bytes": 1496211}, {"name": "jobs-2.json", "count": 344, "bytes": 183967}]}
