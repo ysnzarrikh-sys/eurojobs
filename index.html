@@ -134,19 +134,20 @@ function render(){
     <article class="job">
       <h3>${esc(j.title)}</h3>
       <div class="meta">
-        <span>🏢 ${esc(j.company || "غير مذكور")}</span>
+        ${j.company?`<span>🏢 ${esc(j.company)}</span>`:""}
         <span>📍 ${CN[j.country]||j.country}</span>
         <span>🗓 نُشر ${(j.published_at||"—").slice(0,10)}</span>
         <span>🔎 اكتُشف ${(j.discovered_at||"").slice(0,10)}</span>
       </div>
       <div class="badges">
         ${j.season_flag?'<span class="badge green">موسمي</span>':""}
-        <span class="badge ${j.housing_status==="mentioned_in_posting"?"green":"grey"}">🏠 السكن: ${FLAGS[j.housing_status]||j.housing_status}</span>
-        <span class="badge ${j.visa_status==="mentioned_in_posting"?"green":"grey"}">🛂 التأشيرة: ${FLAGS[j.visa_status]||j.visa_status}</span>
+        ${(j.housing_status==="mentioned_in_posting"||j.housing_status==="confirmed")?`<span class="badge green">🏠 السكن: ${FLAGS[j.housing_status]}</span>`:""}
+        ${(j.visa_status==="mentioned_in_posting"||j.visa_status==="confirmed")?`<span class="badge green">🛂 التأشيرة: ${FLAGS[j.visa_status]}</span>`:""}
+        ${(!j.housing_status||j.housing_status==="unconfirmed"||j.housing_status==="not_provided")&&(!j.visa_status||j.visa_status==="unconfirmed"||j.visa_status==="not_provided")?`<span class="badge grey">السكن و التأشيرة: ما مذكورينش</span>`:""}
         <span class="badge navy">${esc(j.source_origin||j.source)}</span>
         ${(j.contract_label||j.contract_type)?`<span class="badge">${esc(j.contract_label||j.contract_type)}</span>`:""}
         ${j.freshness_bucket?`<span class="badge ${j.freshness_bucket==="new"?"green":(j.freshness_bucket==="recent"?"amber":"grey")}">${j.freshness_bucket==="new"?"جديد":(j.freshness_bucket==="recent"?"حديث":"قديم")}</span>`:""}
-        <span class="badge amber">💰 ${j.salary_text?esc(j.salary_text):"غير مذكور"}</span>
+        ${(j.salary_text && j.salary_text!=="غير مذكور")?`<span class="badge amber">💰 ${esc(j.salary_text)}</span>`:""}
       </div>
       <div class="score">
         <span>التوافق ${j.fit_score ?? "—"}%</span>
@@ -157,11 +158,12 @@ function render(){
     </article>`).join("");
   document.getElementById("jobs").innerHTML = (listHtml || "<p style='color:#5b6b7a'>ما كاين حتى إعلان فهاد الفلتر.</p>") +
     (jobs.length > page.length ? `<button class="more" onclick="moreJobs()">حمّل أكثر — باقي ${jobs.length - page.length}</button>` : "") +
-    (data.jobs.length < (s.total_jobs||0) ? `<p style="color:#5b6b7a;font-size:12px;margin:10px 0 0">هاد الصفحة كتحمل ${data.jobs.length} إعلان من ${s.total_jobs} اللي فالقاعدة.</p>` : "");
+    (data.jobs.length < (s.total_jobs||0) ? `<p style="color:#5b6b7a;font-size:12px;margin:10px 0 0">هاد الصفحة كتحمل ${data.jobs.length} إعلان من ${s.total_jobs} اللي فالقاعدة.</p>` : "") +
+    `<p style="color:#5b6b7a;font-size:12px;margin:10px 0 0">إلا ما بانش اسم الشركة ولا الأجر، داكشي ناقص من المصدر نفسه — ماشي من الصفحة.</p>`;
 
   const max = Math.max(...(s.by_country||[]).map(c=>c.n), 1);
   document.getElementById("bycountry").innerHTML = (s.by_country||[]).map(c =>
-    `<div class="row"><span>${c.country}</span><div class="track"><i style="width:${(c.n/max*100).toFixed(0)}%"></i></div><span>${c.n}</span></div>`).join("");
+    `<div class="row"><span>${CN[c.country]||c.country}</span><div class="track"><i style="width:${(c.n/max*100).toFixed(0)}%"></i></div><span>${c.n}</span></div>`).join("");
 
   document.getElementById("bysource").innerHTML =
     "<tr><th>المصدر</th><th>عدد</th></tr>" + (s.by_source||[]).map(x=>`<tr><td>${x.source}</td><td>${x.n}</td></tr>`).join("");
@@ -254,4 +256,5 @@ loadLive();
 </script>
 </body>
 </html>
+
 
