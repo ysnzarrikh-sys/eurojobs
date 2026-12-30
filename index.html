@@ -186,9 +186,13 @@ function render(){
     (data.jobs.length < (s.total_jobs||0) ? `<p style="color:#5b6b7a;font-size:12px;margin:10px 0 0">هاد الصفحة كتحمل ${data.jobs.length} إعلان من ${s.total_jobs} اللي فالقاعدة.</p>` : "") +
     `<p style="color:#5b6b7a;font-size:12px;margin:10px 0 0">إلا ما بانش اسم الشركة ولا الأجر، داكشي ناقص من المصدر نفسه — ماشي من الصفحة.</p>`;
 
-  const max = Math.max(...(s.by_country||[]).map(c=>c.n), 1);
-  document.getElementById("bycountry").innerHTML = (s.by_country||[]).map(c =>
-    `<div class="row"><span>${CN[c.country]||c.country}</span><div class="track"><i style="width:${(c.n/max*100).toFixed(0)}%"></i></div><span>${c.n}</span></div>`).join("");
+  /* التوزيع كيتحسب من الإعلانات اللي فالصفحة، ماشي من summary: by_country فيه المشوف كامل (16058) ماشي المفتوح (12749) */
+  const cCounts = {};
+  data.jobs.forEach(j => { cCounts[j.country] = (cCounts[j.country]||0) + 1; });
+  const cRows = Object.keys(cCounts).sort((a,b)=>cCounts[b]-cCounts[a]);
+  const max = Math.max(...cRows.map(k=>cCounts[k]), 1);
+  document.getElementById("bycountry").innerHTML = cRows.map(k =>
+    `<div class="row"><span>${CN[k]||k}</span><div class="track"><i style="width:${(cCounts[k]/max*100).toFixed(0)}%"></i></div><span>${cCounts[k]}</span></div>`).join("");
 
   document.getElementById("licensing").innerHTML = licBlock(s, data.licensing || {});
   document.getElementById("bysource").innerHTML =
@@ -229,7 +233,7 @@ function licBlock(s, lic){
   const out = [];
   out.push(`<p style="margin:0;font-size:13px;line-height:1.7">التركيب، الصيانة و <span dir="ltr">courant faible</span>: <b>ما كاين حتى رخصة شخصية</b> فـفرنسا، ألمانيا، إسبانيا، إيطاليا و البرتغال — الرخصة كتكون على الشركة، ماشي عليك. اللي مسدود هو <b>الحراسة و المراقبة</b> (بوابين، تليسرڤييونس، أوپيراتور كاميرات)، و داك الشي كيتسناك carte professionnelle.</p>`);
   if(cl && cl.total) out.push(`<p style="margin:8px 0 0;font-size:12.5px;color:#8f2318">${cl.total} إعلان مسدود برخصة${Object.keys(cl.by_country||{}).length?` (${Object.entries(cl.by_country).map(([k,v])=>`${CN[k]||k} ${v}`).join(" · ")})`:""} — ماشي حاجة كتسناك، راه ما تقدرش تاخد الرخصة قبل ما تتوظف.</p>`);
-  if(el && el.total) out.push(`<p style="margin:6px 0 0;font-size:12.5px;color:#0d6b43">${el.total} إعلان مفتوح ليك. من بينهم ${el.technical||0} تقني، ${el.adjacent||0} قريب من الصنعة، ${el.seasonal||0} موسمي.</p>`);
+  if(el && el.total) out.push(`<p style="margin:6px 0 0;font-size:12.5px;color:#0d6b43">${el.total} إعلان مفتوح ليك. من بينهم ${el.technical||0} تقني، ${el.adjacent||0} قريب من الصنعة، و الباقي موسمي.</p>`);
   Object.keys(lic).forEach(k=>{
     const L = lic[k]; if(!L) return;
     const st = L.state || "closed";
