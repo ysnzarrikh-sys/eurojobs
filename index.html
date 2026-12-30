@@ -141,7 +141,7 @@ function render(){
   const K = v => LIVE ? v : "—";
   document.getElementById("kpis").innerHTML = [
     kpi(K(s.total_jobs), "إعلان حقيقي فالقاعدة"),
-    kpi(K(s.new_24h), "جديد فـ24 ساعة"),
+    kpi(K(s.new_24h), "جديد فـ48 ساعة"),
     kpi(K(s.season_flag_open !== undefined ? s.season_flag_open : s.seasonal), "إعلان كيقول موسمي"),
     kpi(K(s.open), "مفتوح دابا"),
     kpi(K(((s.eligibility||{}).open_to_him||{}).total || 0), "مفتوح ليك"),
@@ -245,7 +245,8 @@ const DEFS_AR = [
   ["duplicates_collapsed", "مكرر تحيد", "إعلانات تحيدو حيت كانو نفس الإعلان فبلاصة أخرى"],
   ["season_flag_open", "كيقول موسمي", "الإعلان نفسه كيقول أنه عقد موسمي"],
   ["class_seasonal_open", "موسمي بتصنيفنا", "حنا صنفناه موسمي: ماشي الصنعة ديالو و ماشي قريب منها"],
-  ["new_24h", "جديد فـ24 ساعة", "تنشر عند المصدر فآخر 24 ساعة"],
+  ["new_24h", "جديد فـ48 ساعة", "الإعلان تنشر عند المصدر فآخر 48 ساعة — هادا اللي كيتسمى new_24h فالملف"],
+  ["new_7d", "فآخر 7 أيام", "تشاف فآخر 7 أيام؛ القاعدة عندها غير 3 أيام، داكشي علاش الرقم كيساوي «تشاف»"],
   ["suitable_80_open", "توافق 80+", "إعلانات مفتوحة التوافق ديالها 80 ولا أكثر"],
   ["licence_closed", "مسدود برخصة", "رخصة مهنية ما كتقدرش تاخدها قبل ما تتوظف"],
   ["credential_required", "خاصو شهادة", "الإعلان كيطلب شهادة ولا رخصة كتقدر تاخدها قبل ما تقدم"]
@@ -254,7 +255,8 @@ function defsBlock(s){
   const d = s.definitions || {};
   const val = { open:s.open, total_seen:s.total_seen, duplicates_collapsed:s.duplicates_collapsed,
     season_flag_open:s.season_flag_open, class_seasonal_open:s.class_seasonal_open, new_24h:s.new_24h,
-    suitable_80_open:s.suitable_80_open, licence_closed:s.licence_closed, credential_required:s.credential_required };
+    suitable_80_open:s.suitable_80_open, licence_closed:s.licence_closed, credential_required:s.credential_required,
+    new_7d:s.new_7d, discovered_24h:s.discovered_24h };
   return DEFS_AR.map(([k,ar,why])=>{
     if(val[k] === undefined || val[k] === null) return "";
     return `<div class="d"><b>${ar} — ${val[k]}</b><br>${why}</div>`;
