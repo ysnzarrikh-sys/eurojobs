@@ -53,6 +53,10 @@
 .lic .q{display:block;font-size:12px;color:#5b6b7a;border-inline-start:3px solid var(--line);padding-inline-start:8px;margin-top:6px;line-height:1.6}
 .lic .rl{font-size:12.5px;color:#5b6b7a;margin-top:4px}
 .lic a.src{display:inline-block;margin-top:5px;word-break:break-word}
+.countline{margin:12px 0 0;font-size:12.5px;color:#c9d6e2;line-height:1.6}
+.countline b{color:#fff}
+.lic .d{font-size:12.5px;color:#33475b;line-height:1.6}
+.lic .d b{color:#123f66}
   .score{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
   .score .src{margin-inline-start:auto;white-space:nowrap}
   @media(max-width:520px){.score .src{flex-basis:100%;margin-inline-start:0;margin-top:4px}}
@@ -87,6 +91,7 @@
       </div>
     </div>
     <div class="kpis" id="kpis"></div>
+    <p class="countline" id="countline"></p>
   </div>
 </header>
 <main class="wrap">
@@ -101,6 +106,10 @@
       <section class="card" style="margin-bottom:16px">
         <h2>التوزيع حسب الدولة</h2>
         <div class="bars" id="bycountry"></div>
+      </section>
+      <section class="card" style="margin-bottom:16px">
+        <h2>شنو كتعني هاد الأرقام</h2>
+        <div class="lic" id="defs"></div>
       </section>
       <section class="card" style="margin-bottom:16px">
         <h2>الرخصة: شنو مسدود و شنو ماشي مسدود</h2>
@@ -133,7 +142,7 @@ function render(){
   document.getElementById("kpis").innerHTML = [
     kpi(K(s.total_jobs), "إعلان حقيقي فالقاعدة"),
     kpi(K(s.new_24h), "جديد فـ24 ساعة"),
-    kpi(K(s.seasonal), "عقود موسمية"),
+    kpi(K(s.season_flag_open !== undefined ? s.season_flag_open : s.seasonal), "إعلان كيقول موسمي"),
     kpi(K(s.open), "مفتوح دابا"),
     kpi(K(((s.eligibility||{}).open_to_him||{}).total || 0), "مفتوح ليك"),
     kpi(K(s.licence_closed || 0), "مسدود برخصة"),
@@ -194,6 +203,11 @@ function render(){
   document.getElementById("bycountry").innerHTML = cRows.map(k =>
     `<div class="row"><span>${CN[k]||k}</span><div class="track"><i style="width:${(cCounts[k]/max*100).toFixed(0)}%"></i></div><span>${cCounts[k]}</span></div>`).join("");
 
+  const seen = s.total_seen || 0, dups = s.duplicates_collapsed || 0;
+  document.getElementById("countline").innerHTML = LIVE
+    ? `<b>${s.total_jobs}</b> إعلان مفتوح من <b>${seen}</b> تشاف، و <b>${dups}</b> مكرر تحيدو. الأرقام كلها محسوبة من نفس الصفوف اللي فالصفحة، ماشي من القاعدة.`
+    : "كنجيب الأرقام…";
+  document.getElementById("defs").innerHTML = defsBlock(s);
   document.getElementById("licensing").innerHTML = licBlock(s, data.licensing || {});
   document.getElementById("bysource").innerHTML =
     "<tr><th>المصدر</th><th>عدد</th></tr>" + (s.by_source||[]).map(x=>`<tr><td>${x.source}</td><td>${x.n}</td></tr>`).join("");
@@ -225,6 +239,27 @@ const TOPIC_AR = {
   "temporary stay visa for work":"تأشيرة إقامة مؤقتة للعمل"
 };
 function esc(s){ return String(s??"").replace(/[&<>"]/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m])); }
+const DEFS_AR = [
+  ["open", "إعلان مفتوح", "الإعلانات المفتوحة بلا مكرر — بالضبط الصفوف اللي ف jobs.json"],
+  ["total_seen", "تشاف", "كل إعلان تسجل مرة فشي نهار، حتى المكرر"],
+  ["duplicates_collapsed", "مكرر تحيد", "إعلانات تحيدو حيت كانو نفس الإعلان فبلاصة أخرى"],
+  ["season_flag_open", "كيقول موسمي", "الإعلان نفسه كيقول أنه عقد موسمي"],
+  ["class_seasonal_open", "موسمي بتصنيفنا", "حنا صنفناه موسمي: ماشي الصنعة ديالو و ماشي قريب منها"],
+  ["new_24h", "جديد فـ24 ساعة", "تنشر عند المصدر فآخر 24 ساعة"],
+  ["suitable_80_open", "توافق 80+", "إعلانات مفتوحة التوافق ديالها 80 ولا أكثر"],
+  ["licence_closed", "مسدود برخصة", "رخصة مهنية ما كتقدرش تاخدها قبل ما تتوظف"],
+  ["credential_required", "خاصو شهادة", "الإعلان كيطلب شهادة ولا رخصة كتقدر تاخدها قبل ما تقدم"]
+];
+function defsBlock(s){
+  const d = s.definitions || {};
+  const val = { open:s.open, total_seen:s.total_seen, duplicates_collapsed:s.duplicates_collapsed,
+    season_flag_open:s.season_flag_open, class_seasonal_open:s.class_seasonal_open, new_24h:s.new_24h,
+    suitable_80_open:s.suitable_80_open, licence_closed:s.licence_closed, credential_required:s.credential_required };
+  return DEFS_AR.map(([k,ar,why])=>{
+    if(val[k] === undefined || val[k] === null) return "";
+    return `<div class="d"><b>${ar} — ${val[k]}</b><br>${why}</div>`;
+  }).join("");
+}
 const ST_AR = { closed:"مسدود", obtainable:"كتقدر تاخدو قبل ما تقدم", open:"مفتوح" };
 const CLOSED_COUNTRIES = { FR:1, ES:1, IT:1, PT:1 };
 function licBlock(s, lic){
@@ -233,7 +268,7 @@ function licBlock(s, lic){
   const out = [];
   out.push(`<p style="margin:0;font-size:13px;line-height:1.7">التركيب، الصيانة و <span dir="ltr">courant faible</span>: <b>ما كاين حتى رخصة شخصية</b> فـفرنسا، ألمانيا، إسبانيا، إيطاليا و البرتغال — الرخصة كتكون على الشركة، ماشي عليك. اللي مسدود هو <b>الحراسة و المراقبة</b> (بوابين، تليسرڤييونس، أوپيراتور كاميرات)، و داك الشي كيتسناك carte professionnelle.</p>`);
   if(cl && cl.total) out.push(`<p style="margin:8px 0 0;font-size:12.5px;color:#8f2318">${cl.total} إعلان مسدود برخصة${Object.keys(cl.by_country||{}).length?` (${Object.entries(cl.by_country).map(([k,v])=>`${CN[k]||k} ${v}`).join(" · ")})`:""} — ماشي حاجة كتسناك، راه ما تقدرش تاخد الرخصة قبل ما تتوظف.</p>`);
-  if(el && el.total) out.push(`<p style="margin:6px 0 0;font-size:12.5px;color:#0d6b43">${el.total} إعلان مفتوح ليك. من بينهم ${el.technical||0} تقني، ${el.adjacent||0} قريب من الصنعة، و الباقي موسمي.</p>`);
+  if(el && el.total) out.push(`<p style="margin:6px 0 0;font-size:12.5px;color:#0d6b43">${el.total} إعلان مفتوح ليك. من بينهم ${el.technical||0} تقني، ${el.adjacent||0} قريب من الصنعة، و ${el.seasonal||0} موسمي بتصنيفنا.</p>`);
   Object.keys(lic).forEach(k=>{
     const L = lic[k]; if(!L) return;
     const st = L.state || "closed";
