@@ -38,6 +38,21 @@
   .badge.amber{background:#fdf1d6;color:#8a5b00}
   .badge.grey{background:#eef1f4;color:#5b6b7a}
   .badge.navy{background:#e2ecf6;color:#123f66}
+.badge.red{background:#fde8e6;color:#8f2318}
+.job.closed{background:#fcfaf9;border-color:#ecdad6}
+.job .need{font-size:12.5px;color:#33475b;background:#f4f7fa;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 8px;line-height:1.6}
+.job .need b{color:#123f66}
+.job .shut{font-size:12.5px;color:#8f2318;background:#fdeceb;border:1px solid #f3cfcb;border-radius:10px;padding:8px 10px;margin:0 0 8px;line-height:1.6}
+.job .shut a{color:#8f2318}
+.lic{display:grid;gap:10px}
+.lic .box{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.lic .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lic .st{font-size:11.5px;padding:2px 9px;border-radius:999px;background:#fde8e6;color:#8f2318}
+.lic .st.obtainable{background:#fdf1d6;color:#8a5b00}
+.lic .st.open{background:var(--green-soft);color:#0d6b43}
+.lic .q{display:block;font-size:12px;color:#5b6b7a;border-inline-start:3px solid var(--line);padding-inline-start:8px;margin-top:6px;line-height:1.6}
+.lic .rl{font-size:12.5px;color:#5b6b7a;margin-top:4px}
+.lic a.src{display:inline-block;margin-top:5px;word-break:break-word}
   .score{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
   .score .src{margin-inline-start:auto;white-space:nowrap}
   @media(max-width:520px){.score .src{flex-basis:100%;margin-inline-start:0;margin-top:4px}}
@@ -88,6 +103,10 @@
         <div class="bars" id="bycountry"></div>
       </section>
       <section class="card" style="margin-bottom:16px">
+        <h2>الرخصة: شنو مسدود و شنو ماشي مسدود</h2>
+        <div class="lic" id="licensing"></div>
+      </section>
+      <section class="card" style="margin-bottom:16px">
         <h2>حسب المصدر</h2>
         <table id="bysource"></table>
       </section>
@@ -116,6 +135,8 @@ function render(){
     kpi(K(s.new_24h), "جديد فـ24 ساعة"),
     kpi(K(s.seasonal), "عقود موسمية"),
     kpi(K(s.open), "مفتوح دابا"),
+    kpi(K(((s.eligibility||{}).open_to_him||{}).total || 0), "مفتوح ليك"),
+    kpi(K(s.licence_closed || 0), "مسدود برخصة"),
     kpi(K((s.by_country||[]).length), "دول مغطاة")
   ].join("");
   document.getElementById("subtitle").textContent =
@@ -129,10 +150,11 @@ function render(){
     `<button class="chip ${c===filter?"on":""}" onclick="setFilter('${c}')">${c==="ALL"?"الكل":(CN[c]||c)} <span style="opacity:.65">${LIVE?(c==="ALL"?data.jobs.length:counts[c]):"—"}</span></button>`).join("");
 
   const jobs = data.jobs.filter(j => (filter==="ALL" || j.country===filter) && matchesQuery(j));
+  jobs.sort((a,b)=>(a.closed?1:0)-(b.closed?1:0));
   const page = jobs.slice(0, shownCount);
   document.getElementById("shown").textContent = !LIVE ? "كنجيب العدد…" : (jobs.length ? ("عرض " + page.length + " من " + jobs.length) : "لا شيء");
   const listHtml = page.map(j => `
-    <article class="job">
+    <article class="job${j.closed?" closed":""}">
       <h3>${esc(j.title)}</h3>
       <div class="meta">
         ${j.company?`<span>🏢 ${esc(j.company)}</span>`:""}
@@ -150,6 +172,8 @@ function render(){
         ${j.freshness_bucket?`<span class="badge ${j.freshness_bucket==="new"?"green":(j.freshness_bucket==="recent"?"amber":"grey")}">${j.freshness_bucket==="new"?"جديد":(j.freshness_bucket==="recent"?"حديث":"قديم")}</span>`:""}
         ${(j.salary_text && j.salary_text!=="غير مذكور")?`<span class="badge amber">💰 ${esc(j.salary_text)}</span>`:""}
       </div>
+      ${(j.credentials && j.credentials.length) ? `<div class="need"><b>خاصك:</b> ${j.credentials.map(c=>esc(c)).join(" · ")}<br><span style="color:#5b6b7a">هادو شهادات كتقدر تاخدهم قبل ما تقدم — ماشي شرط مستحيل.</span></div>` : ""}
+      ${j.closed ? `<div class="shut"><b>مسدود برخصة:</b> ${esc(j.licence_closed)} — هاد الرخصة ما كتتعطاش لغير الأوروبي قبل ما يتوظف، يعني هاد الإعلان ماشي فرصة كتسناك.${j.licence_source?` <a href="${j.licence_source}" target="_blank" rel="noopener">النص الرسمي ↗</a>`:""}</div>` : ""}
       <div class="score">
         <span>التوافق ${j.fit_score ?? "—"}%</span>
         <div class="bar"><i style="width:${j.fit_score||0}%"></i></div>
@@ -166,6 +190,7 @@ function render(){
   document.getElementById("bycountry").innerHTML = (s.by_country||[]).map(c =>
     `<div class="row"><span>${CN[c.country]||c.country}</span><div class="track"><i style="width:${(c.n/max*100).toFixed(0)}%"></i></div><span>${c.n}</span></div>`).join("");
 
+  document.getElementById("licensing").innerHTML = licBlock(s, data.licensing || {});
   document.getElementById("bysource").innerHTML =
     "<tr><th>المصدر</th><th>عدد</th></tr>" + (s.by_source||[]).map(x=>`<tr><td>${x.source}</td><td>${x.n}</td></tr>`).join("");
 
@@ -182,7 +207,7 @@ let query = "";
 function norm(s){ return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 function matchesQuery(j){
   if(!query) return true;
-  return norm([j.title, j.company, j.country, CN[j.country], j.contract_type, j.salary_text, j.source].join(" ")).indexOf(query) > -1;
+  return norm([j.title, j.company, j.country, CN[j.country], j.contract_type, j.salary_text, j.source, (j.credentials||[]).join(" "), j.licence_closed||""].join(" ")).indexOf(query) > -1;
 }
 function setFilter(c){ filter=c; shownCount = 60; render(); }
 function setQuery(v){ query = norm(String(v||"").trim()); shownCount = 60; render(); }
@@ -196,6 +221,28 @@ const TOPIC_AR = {
   "temporary stay visa for work":"تأشيرة إقامة مؤقتة للعمل"
 };
 function esc(s){ return String(s??"").replace(/[&<>"]/g, m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m])); }
+const ST_AR = { closed:"مسدود", obtainable:"كتقدر تاخدو قبل ما تقدم", open:"مفتوح" };
+const CLOSED_COUNTRIES = { FR:1, ES:1, IT:1, PT:1 };
+function licBlock(s, lic){
+  const el = (s.eligibility && s.eligibility.open_to_him) || null;
+  const cl = (s.eligibility && s.eligibility.closed_to_him) || null;
+  const out = [];
+  out.push(`<p style="margin:0;font-size:13px;line-height:1.7">التركيب، الصيانة و <span dir="ltr">courant faible</span>: <b>ما كاين حتى رخصة شخصية</b> فـفرنسا، ألمانيا، إسبانيا، إيطاليا و البرتغال — الرخصة كتكون على الشركة، ماشي عليك. اللي مسدود هو <b>الحراسة و المراقبة</b> (بوابين، تليسرڤييونس، أوپيراتور كاميرات)، و داك الشي كيتسناك carte professionnelle.</p>`);
+  if(cl && cl.total) out.push(`<p style="margin:8px 0 0;font-size:12.5px;color:#8f2318">${cl.total} إعلان مسدود برخصة${Object.keys(cl.by_country||{}).length?` (${Object.entries(cl.by_country).map(([k,v])=>`${CN[k]||k} ${v}`).join(" · ")})`:""} — ماشي حاجة كتسناك، راه ما تقدرش تاخد الرخصة قبل ما تتوظف.</p>`);
+  if(el && el.total) out.push(`<p style="margin:6px 0 0;font-size:12.5px;color:#0d6b43">${el.total} إعلان مفتوح ليك. من بينهم ${el.technical||0} تقني، ${el.adjacent||0} قريب من الصنعة، ${el.seasonal||0} موسمي.</p>`);
+  Object.keys(lic).forEach(k=>{
+    const L = lic[k]; if(!L) return;
+    const st = L.state || "closed";
+    out.push(`<div class="box">
+      <div class="hd"><b>${CN[k]||k}</b><span class="st ${st}">${ST_AR[st]||st}</span>${L.licence?`<span dir="auto" style="font-size:12px;color:#33475b">${esc(L.licence)}</span>`:""}</div>
+      ${L.role_label?`<div class="rl" dir="auto">${esc(L.role_label)}</div>`:""}
+      ${L.quote?`<span class="q" dir="auto">«${esc(L.quote)}»</span>`:""}
+      ${CLOSED_COUNTRIES[k]?`<div class="rl">التركيب و الصيانة فهاد البلاد ما كيتسناوش رخصة شخصية.</div>`:""}
+      ${(L.sources||[]).slice(0,2).map(x=>`<a class="src" href="${x.url}" target="_blank" rel="noopener" dir="auto">${esc(x.name)} ↗</a>`).join("<br>")}
+    </div>`);
+  });
+  return out.join("");
+}
 
 /* البيانات الحية: data/jobs.json + data/summary.json + data/meta.json
    الصفحة كتعرض اللي عندها دغيا، و ملي كتوصل الـJSON كتبدل بلا ما تبيض. */
@@ -223,6 +270,11 @@ function adaptJob(j){
     freshness_score: fresh,
     source: j.source,
     source_origin: j.source_origin || j.source || null,
+    credentials: Array.isArray(j.credentials) ? j.credentials : [],
+    licence_closed: j.licence_closed || null,
+    licence_source: j.licence_source || null,
+    closed: !!j.licence_closed,
+    klass: j.class || null,
     source_url: j.source_url || j.url || "#"
   };
 }
@@ -246,7 +298,8 @@ async function loadLive(){
   const legal = (metaRaw && metaRaw.legal) || (sumRaw && sumRaw.legal) || DATA_INLINE.legal;
   const generated = (metaRaw && (metaRaw.generated_at || metaRaw.updated_at))
     || (sumRaw && sumRaw.generated_at) || DATA_INLINE.generated_at;
-  DATA = { generated_at: generated, stats: stats, jobs: jobs, legal: legal };
+  const licensing = (sumRaw && sumRaw.licensing) || (metaRaw && metaRaw.licensing) || {};
+  DATA = { generated_at: generated, stats: stats, jobs: jobs, legal: legal, licensing: licensing };
   LIVE = true;
   shownCount = 60;
   render();
@@ -258,6 +311,5 @@ loadLive();
 </script>
 </body>
 </html>
-
 
 
