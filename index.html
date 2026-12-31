@@ -143,7 +143,9 @@ function render(){
     kpi(K(s.total_jobs), "إعلان حقيقي فالقاعدة"),
     kpi(K(s.new_24h), "جديد فـ48 ساعة"),
     kpi(K(s.season_flag_open !== undefined ? s.season_flag_open : s.seasonal), "إعلان كيقول موسمي"),
-    kpi(K(s.open), "مفتوح دابا"),
+    kpi(K(s.open), (data.split && data.split.current) ? "مفتوح فالمجموع" : "مفتوح دابا"),
+    ((data.split && data.split.current) ? kpi(K(data.split.current), "حاضرين (7 أيام)") : ""),
+    ((data.split && data.split.current) ? kpi(K(data.split.archive), "فالأرشيف") : ""),
     kpi(K(((s.eligibility||{}).open_to_him||{}).total || 0), "مفتوح ليك"),
     kpi(K(s.licence_closed || 0), "مسدود برخصة"),
     kpi(K((s.by_country||[]).length), "دول مغطاة")
@@ -192,6 +194,10 @@ function render(){
     </article>`).join("");
   document.getElementById("jobs").innerHTML = (listHtml || "<p style='color:#5b6b7a'>ما كاين حتى إعلان فهاد الفلتر.</p>") +
     (jobs.length > page.length ? `<button class="more" onclick="moreJobs()">حمّل أكثر — باقي ${jobs.length - page.length}</button>` : "") +
+    ((data.split && data.split.archive && !data.archiveLoaded)
+      ? `<button class="more" id="archbtn" onclick="loadArchive()">وريني الأرشيف (${data.split.archive})</button>` : "") +
+    ((data.split && data.split.archive && !data.archiveLoaded && query)
+      ? `<p style="color:#5b6b7a;font-size:12px;margin:8px 0 0">البحث كيدور غير فالحاضرين. حمّل الأرشيف باش يقلب فيه تا هو.</p>` : "") +
     (data.jobs.length < (s.total_jobs||0) ? `<p style="color:#5b6b7a;font-size:12px;margin:10px 0 0">هاد الصفحة كتحمل ${data.jobs.length} إعلان من ${s.total_jobs} اللي فالقاعدة.</p>` : "") +
     `<p style="color:#5b6b7a;font-size:12px;margin:10px 0 0">إلا ما بانش اسم الشركة ولا الأجر، داكشي ناقص من المصدر نفسه — ماشي من الصفحة.</p>`;
 
@@ -204,8 +210,14 @@ function render(){
     `<div class="row"><span>${CN[k]||k}</span><div class="track"><i style="width:${(cCounts[k]/max*100).toFixed(0)}%"></i></div><span>${cCounts[k]}</span></div>`).join("");
 
   const seen = s.total_seen || 0, dups = s.duplicates_collapsed || 0;
+  const sp = data.split || {};
+  const splitHtml = sp.current
+    ? `<b>${sp.total || s.open}</b> إعلان مفتوح: <b>${sp.current}</b> حاضرين، و <b>${sp.archive}</b> فالأرشيف.`
+      + `<br>الحاضر = تنشر فآخر 7 أيام، ولا تقني / قريب من الصنعة حتى إلا كان قديم. الباقي فالأرشيف و ما كيتحمّلش حتى تطلبو.`
+      + (sp.rule ? `<br><span class="tiny" dir="auto" style="opacity:.75">${esc(sp.rule)}</span>` : "")
+    : "";
   document.getElementById("countline").innerHTML = LIVE
-    ? `<b>${s.total_jobs}</b> إعلان مفتوح من <b>${seen}</b> تشاف، و <b>${dups}</b> مكرر تحيدو. الأرقام كلها محسوبة من نفس الصفوف اللي فالصفحة، ماشي من القاعدة.`
+    ? (splitHtml || (`<b>${s.total_jobs}</b> إعلان مفتوح من <b>${seen}</b> تشاف، و <b>${dups}</b> مكرر تحيدو. الأرقام كلها محسوبة من نفس الصفوف اللي فالصفحة، ماشي من القاعدة.`))
     : "كنجيب الأرقام…";
   document.getElementById("defs").innerHTML = defsBlock(s);
   document.getElementById("licensing").innerHTML = licBlock(s, data.licensing || {});
@@ -230,6 +242,27 @@ function matchesQuery(j){
 function setFilter(c){ filter=c; shownCount = 60; render(); }
 function setQuery(v){ query = norm(String(v||"").trim()); shownCount = 60; render(); }
 function moreJobs(){ shownCount += 60; render(); }
+let archiveBusy = false;
+async function loadArchive(){
+  if (archiveBusy || !DATA || DATA.archiveLoaded) return;
+  archiveBusy = true;
+  const btn = document.getElementById("archbtn");
+  if (btn) { btn.disabled = true; btn.textContent = "كنجيب الأرشيف…"; }
+  try {
+    const r = await fetch("jobs-archive.json?v=" + Date.now(), { cache: "no-store" });
+    if (!r.ok) throw new Error("http " + r.status);
+    const raw = await r.json();
+    const arr = Array.isArray(raw) ? raw : ((raw && (raw.jobs || raw.items)) || []);
+    const have = {};
+    DATA.jobs.forEach(function (j) { have[j.id] = 1; });
+    const added = arr.map(adaptJob).filter(function (j) { return !have[j.id]; });
+    DATA.jobs = DATA.jobs.concat(added);
+    DATA.archiveLoaded = true;
+    render();
+  } catch (e) {
+    if (btn) { btn.disabled = false; btn.textContent = "ما قدرتش نجيب الأرشيف — عاود جرّب"; }
+  } finally { archiveBusy = false; }
+}
 const TOPIC_AR = {
   "practical meaning for a Moroccan candidate":"المعنى العملي للمرشح المغربي",
   "seasonal work permit for non-EU workers":"تصريح العمل الموسمي لغير الأوروبيين",
@@ -340,7 +373,13 @@ async function loadLive(){
   const generated = (metaRaw && (metaRaw.generated_at || metaRaw.updated_at))
     || (sumRaw && sumRaw.generated_at) || DATA_INLINE.generated_at;
   const licensing = (sumRaw && sumRaw.licensing) || (metaRaw && metaRaw.licensing) || {};
-  DATA = { generated_at: generated, stats: stats, jobs: jobs, legal: legal, licensing: licensing };
+  const split = {
+    total: Number((metaRaw && (metaRaw.total_count || metaRaw.count)) || 0),
+    current: Number((metaRaw && metaRaw.current_count) || 0),
+    archive: Number((metaRaw && metaRaw.archive_count) || 0),
+    rule: (metaRaw && metaRaw.split_rule) || ""
+  };
+  DATA = { generated_at: generated, stats: stats, jobs: jobs, legal: legal, licensing: licensing, split: split, archiveLoaded: false };
   LIVE = true;
   shownCount = 60;
   render();
