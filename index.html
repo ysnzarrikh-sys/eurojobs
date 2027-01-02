@@ -79,12 +79,17 @@
   .legal .fact{display:block;text-align:start}
   footer{color:var(--muted);font-size:12px;padding:0 20px 40px;max-width:1180px;margin:0 auto}
   .pill{font-size:11px;background:#eef2f6;color:#42566b;padding:2px 8px;border-radius:99px}
+
+/* اللوغو فالهيدر = زر الرئيسية */
+.brand{cursor:pointer !important}
+.brand:active{opacity:.82}
+.brand:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:10px}
 </style>
 </head>
 <body>
 <header>
   <div class="wrap">
-    <div class="brand">
+    <div class="brand" role="button" tabindex="0" data-home aria-label="الرئيسية" title="الرئيسية">
       <div class="logo">EJ</div>
       <div>
         <h1>EuroJobs Hunter — منصة الفرص الأوروبية</h1>
@@ -387,6 +392,30 @@ async function loadLive(){
 
 render();
 loadLive();
+</script>
+
+<script>
+window.__hasHomeRoute = (document.documentElement.innerHTML.indexOf('#/home') > -1);
+(function(){
+  function goHome(){
+    try{ document.querySelectorAll('.sheet.open,.modal.open,.overlay.open').forEach(function(el){ el.classList.remove('open','on'); }); }catch(e){}
+    try{ var x = document.querySelector('.sheet .close, .modal .close, [data-close], [data-act="close"]'); if(x && x.offsetParent !== null) x.click(); }catch(e){}
+    try{
+      if(window.__hasHomeRoute){ if(location.hash !== '#/home') location.hash = '#/home'; }
+      else if(location.hash && location.hash !== '#' && location.hash !== '#/'){ location.hash = ''; }
+    }catch(e){}
+    try{ window.scrollTo({ top: 0, behavior: 'smooth' }); }catch(e){ window.scrollTo(0, 0); }
+  }
+  function wire(){
+    document.querySelectorAll('[data-home]').forEach(function(el){
+      if(el.__wired) return; el.__wired = 1;
+      el.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); goHome(); });
+      el.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); goHome(); } });
+    });
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
+  setTimeout(wire, 900); setTimeout(wire, 2500);
+})();
 </script>
 </body>
 </html>
